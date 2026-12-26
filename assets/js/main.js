@@ -727,6 +727,29 @@
     }, { threshold: 0.4 }).observe(v);
   });
 
+  /* Tap & Tidy Bloom, beside the headline. The still picture is always there first.
+     The animation loads only after the page has finished, and never starts by itself when someone
+     has asked for less motion or is saving data. Anyone can pause it. */
+  $$("[data-bloom]").forEach(function (box) {
+    var v = $("video", box), b = $("button", box), net = navigator.connection || {}, near = true, ready = document.readyState === "complete";
+    var chosen = still.matches || !!net.saveData || /2g|3g/.test(net.effectiveType || "");
+    function mark() { b.setAttribute("aria-label", (v.paused ? "Play" : "Pause") + " the animation"); $("use", b).setAttribute("href", v.paused ? "#i-play" : "#i-pause"); }
+    function play() { var p = v.play(); if (p && p.catch) p.catch(mark); }
+    function auto() { if (ready && near && !chosen) play(); }
+    ["play", "pause"].forEach(function (e) { v.addEventListener(e, mark); });
+    /* The video opens on the same moment as the still picture, so nothing jumps when it fades in */
+    v.addEventListener("timeupdate", function () { if (!v.paused && v.currentTime > 0) box.classList.add("is-on"); });
+    b.addEventListener("click", function () { chosen = !v.paused; if (chosen) v.pause(); else play(); mark(); });
+    /* If the video can't load, the still picture stays, and the button goes away */
+    $$("source", v).pop().addEventListener("error", function () { chosen = true; b.hidden = true; });
+    b.hidden = false; mark();
+    if (!ready) root.addEventListener("load", function () { setTimeout(function () { ready = true; auto(); }, 300); }); else auto();
+    if ("IntersectionObserver" in root) new IntersectionObserver(function (es) {
+      near = es[es.length - 1].isIntersecting; if (near) auto(); else if (!v.paused) v.pause();
+    }, { threshold: 0.2 }).observe(box);
+    if (still.addEventListener) still.addEventListener("change", function () { if (still.matches) { chosen = true; v.pause(); box.classList.remove("is-on"); } });
+  });
+
   $$("[data-photo]").forEach(function (f) {
     var o = (C.PHOTOS || {})[f.getAttribute("data-photo")], img = $("img", f), tag = $(".example", f);
     if (!o) return;
